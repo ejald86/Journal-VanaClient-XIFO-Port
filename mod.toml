@@ -1,0 +1,49 @@
+name = "Journal (XIFO)"
+version = "0.1.1"
+description = "The quest and mission journal of Vana'diel (XI: Forever Offline's Journal add-on 0.4.7, ported): the missions and quests of XIFO's era — the base game, Zilart, CoP and ToAU — each with its steps, the ones under way marked, a checklist you tick off, pinned entries in a tracker window, a search, notes, the tracker and the compass windows one click away in the window itself, a compass that points at the NPC a step waits for — a step that names several points at the one standing in your zone — its distance and the point of it in a window, a ring and its name over it in the world, and an arrow on the ground towards the spot the game data keeps it at, marked with a ring and its name — and lines in the chat log when you enter a zone with a quest under way, finish one, or gather what a quest wants."
+authors = ["Kxteel (the Journal add-on and its quest and mission data)", "XI: Forever Offline (the add-on as shipped with XIFO)", "ported to vana-client for XIFO"]
+# packets.read: the quest and mission logs arrive as s2c packet 0x056 records.
+permissions = ["packets.read"]
+# data/era.lua: XIFO's era filter — the launcher patches the same file into
+# the add-on; the port carries it and keeps only the era's content.
+
+[settings.tracker]
+type = "bool"
+default = true
+label = "Journal tracker window"
+help = "Shows the pinned entries and the step each one is waiting for, in a window that stands with the HUD."
+tab = "Misc."
+
+[settings.alerts]
+type = "bool"
+default = true
+label = "Journal alerts"
+help = "Puts lines in the chat log when you enter a zone with a quest under way there, finish a quest or mission, or gather an item a quest under way wants."
+tab = "Misc."
+
+[settings.not_started]
+type = "bool"
+default = true
+label = "Show entries not under way"
+help = "Turn off to keep only the quests and missions under way, and the completed ones, in the lists."
+tab = "Misc."
+
+[settings.language]
+type = "enum"
+options = ["English", "Spanish"]
+default = "English"
+label = "Quest step language"
+help = "The quest steps in Spanish (the add-on's translation). The interface stays in English."
+tab = "Misc."
+
+[commands.journal]
+help = "Opens the Journal: the missions and the quests, with their steps."
+args = ""
+forms = [
+  { args = "missions", help = "Opens the Journal on the missions." },
+  { args = "quests", help = "Opens the Journal on the quests." },
+  { args = "tracker", help = "Shows or hides the tracker window with the pinned entries." },
+  { args = "compass", help = "Shows or hides the compass window: the NPC a step waits for, its distance and the point of it, and its mark over it in the world. Set the target from a quest or mission's sheet." },
+  { args = "questmarks", help = "Shows or hides the quest marks in the world: the givers of the quests still to come, each with a yellow ring and the quest's name over it." },
+  { args = "status", help = "Where the Journal stands: what the server has sent, and what is under way." },
+]
