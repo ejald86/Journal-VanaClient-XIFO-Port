@@ -1,8 +1,8 @@
 # Journal for VanaClient XFIO
 
-Objective is to use the existing quest data/tracking and port it over to Vanaclient XIFO build by Patrick Plude under https://gitlab.com/pplude/vana-client-xifo
+Objective is to use the existing quest data/tracking and port it over to Vanaclient XIFO build for https://gitlab.com/pplude/vana-client-xifo
 
-Journal add-on based on work by Kxteel https://github.com/Kxteel/ffxi-journal
+Journal add-on based on https://github.com/Kxteel/ffxi-journal
 
 Journal-Era data applied from https://github.com/Hurami89/xi-forever-offline
 
