@@ -706,6 +706,29 @@ local function draw_arrow(arrow)
     end
 end
 
+-- The quest name's size at a distance: the client draws world text at a
+-- fixed screen size, so a name that reads at thirty yards stands small
+-- beside the NPC. The name grows as the mark comes close -- three times
+-- its size at arm's length, back to the default far off -- and the
+-- frame handler's live spot keeps the growth smooth.
+local LABEL_SIZE_MAX = 3.0
+
+local function label_size(distance)
+    local d = tonumber(distance)
+
+    if d == nil then
+        return 1.0
+    end
+
+    local size = 1.0 + 2.4 / math.max(d, 1.2)
+
+    if size > LABEL_SIZE_MAX then
+        size = LABEL_SIZE_MAX
+    end
+
+    return size
+end
+
 -- The marks: the ring and the quest's name over a loaded NPC; for a
 -- fixed spot the same ring and name over the spot itself, plus the
 -- arrow ahead of the player pointing at it. All of them go when there
@@ -749,6 +772,7 @@ function M.DrawMark(state)
             text = mark_label(state),
             colour = MARK_LABEL_COLOUR,
             outline = OUTLINE,
+            size = label_size(state.distance),
         })
 
         return
@@ -775,6 +799,7 @@ function M.DrawMark(state)
             text = mark_label(state),
             colour = MARK_LABEL_COLOUR,
             outline = OUTLINE,
+            size = label_size(state.distance),
         })
 
         draw_arrow(state.arrow)
@@ -1041,10 +1066,23 @@ local function draw_quest_marks()
         end
 
         if spot ~= nil then
+            -- The distance the name is drawn at: the game's own figure
+            -- for a loaded giver, the ground distance for a fixed spot.
+            local dist
+
+            if e ~= nil then
+                dist = e.distance
+            else
+                local dx = spot.x - me.x
+                local dz = spot.z - me.z
+                dist = math.sqrt(dx * dx + dz * dz)
+            end
+
             current[key] = {
                 pos = spot,
                 name = info.quest,
                 ent = e ~= nil and e.id or nil,
+                dist = dist,
             }
         end
     end
@@ -1065,6 +1103,7 @@ local function draw_quest_marks()
             text = tostring(info.name),
             colour = QM_LABEL_COLOUR,
             outline = OUTLINE,
+            size = label_size(info.dist),
         })
 
         drawn[key] = true
@@ -1152,6 +1191,7 @@ events.on('frame', function()
                     text = mark_label(state),
                     colour = MARK_LABEL_COLOUR,
                     outline = OUTLINE,
+                    size = label_size(e.distance),
                 })
             end
         end
@@ -1179,6 +1219,7 @@ events.on('frame', function()
                         text = tostring(info.name),
                         colour = QM_LABEL_COLOUR,
                         outline = OUTLINE,
+                        size = label_size(e.distance),
                     })
                 end
             end

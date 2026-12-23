@@ -1,5 +1,5 @@
 name = "Journal (XIFO)"
-version = "0.1.1"
+version = "0.1.2"
 description = "The quest and mission journal of Vana'diel (XI: Forever Offline's Journal add-on 0.4.7, ported): the missions and quests of XIFO's era — the base game, Zilart, CoP and ToAU — each with its steps, the ones under way marked, a checklist you tick off, pinned entries in a tracker window, a search, notes, the tracker and the compass windows one click away in the window itself, a compass that points at the NPC a step waits for — a step that names several points at the one standing in your zone — its distance and the point of it in a window, a ring and its name over it in the world, and an arrow on the ground towards the spot the game data keeps it at, marked with a ring and its name — and lines in the chat log when you enter a zone with a quest under way, finish one, or gather what a quest wants."
 authors = ["Kxteel (the Journal add-on and its quest and mission data)", "XI: Forever Offline (the add-on as shipped with XIFO)", "ported to vana-client for XIFO"]
 # packets.read: the quest and mission logs arrive as s2c packet 0x056 records.
