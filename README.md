@@ -1,4 +1,4 @@
-# Journal for VanaClient XFIO
+# Journal for VanaClient XIFO
 
 Objective is to use the existing quest data/tracking and port it over to Vanaclient XIFO build for https://gitlab.com/pplude/vana-client-xifo
 
