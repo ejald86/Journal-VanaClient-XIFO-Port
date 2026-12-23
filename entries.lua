@@ -57,12 +57,6 @@ for _, line in ipairs(all_mission_lines) do
     end
 end
 
-local mission_area_names = {}
-
-for _, line in ipairs(mission_areas) do
-    mission_area_names[line.area] = line.name
-end
-
 -- The quest areas, in the order the tracker lists them (Crystal War is
 -- not in this era; see data/era.lua).
 local quest_areas = {
@@ -75,12 +69,6 @@ local quest_areas = {
     { area = 'whitegate', name = 'Whitegate' },
 }
 
-local quest_area_names = {}
-
-for _, area in ipairs(quest_areas) do
-    quest_area_names[area.area] = area.name
-end
-
 -- Set from the mod's settings by init.lua: whether the lists show the
 -- entries that are not under way.
 M.show_not_started = true
@@ -91,16 +79,8 @@ function M.MissionAreas()
     return mission_areas
 end
 
-function M.MissionAreaName(area)
-    return mission_area_names[area] or area
-end
-
 function M.QuestAreas()
     return quest_areas
-end
-
-function M.QuestAreaName(area)
-    return quest_area_names[area] or area
 end
 
 -- The entries of one area --------------------------------------------------------------

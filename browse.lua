@@ -658,6 +658,7 @@ ui.on('journal_sheet', function(_, e)
             sheet_steps[e.index] or e.index)
         build_sheet()
         refresh_compass()
+        refresh_tracker_window()
         return
     end
 
@@ -691,6 +692,7 @@ ui.on('journal_sheet', function(_, e)
             marks.ClearMarks(sheet.kind, sheet.area, sheet.id, sheet.name)
             build_sheet()
             refresh_compass()
+            refresh_tracker_window()
         elseif e.index == 4 then
             -- Keep a note typed but not confirmed.
             local note = ui.get('journal_sheet', 's_note')

@@ -44,6 +44,7 @@ forms = [
   { args = "quests", help = "Opens the Journal on the quests." },
   { args = "tracker", help = "Shows or hides the tracker window with the pinned entries." },
   { args = "compass", help = "Shows or hides the compass window: the NPC a step waits for, its distance and the point of it, and its mark over it in the world. Set the target from a quest or mission's sheet." },
+  { args = "done", help = "Ticks off the step the compass target waits for, as the compass window's Done button does." },
   { args = "questmarks", help = "Shows or hides the quest marks in the world: the givers of the quests still to come, each with a yellow ring and the quest's name over it." },
   { args = "status", help = "Where the Journal stands: what the server has sent, and what is under way." },
 ]

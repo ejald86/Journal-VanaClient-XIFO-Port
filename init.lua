@@ -236,6 +236,17 @@ commands.register('journal', function(...)
         pinned.Toggle()
     elseif arg == 'compass' then
         compass.Toggle()
+    elseif arg == 'done' then
+        -- The compass window's Done button, as a word: the step the
+        -- target waits for, ticked off.
+        local ok, info = compass.MarkStepDone()
+
+        if ok then
+            chat.add(('Journal: ticked off step %d of "%s": %s')
+                :format(info.index, tostring(info.name), tostring(info.text)))
+        else
+            chat.add('Journal: ' .. tostring(info))
+        end
     elseif arg == 'questmarks' then
         compass.ToggleQuestMarks()
         chat.add('Journal: quest marks ' .. (compass.QuestMarksEnabled() and 'on' or 'off'))
@@ -244,10 +255,10 @@ commands.register('journal', function(...)
             chat.add(line)
         end
     elseif arg == 'help' then
-        chat.add("Journal: //journal [missions|quests|tracker|compass|questmarks|status]")
+        chat.add("Journal: //journal [missions|quests|tracker|compass|done|questmarks|status]")
     else
         chat.add('Journal: unknown order "' .. arg
-            .. '". //journal [missions|quests|tracker|compass|questmarks|status]')
+            .. '". //journal [missions|quests|tracker|compass|done|questmarks|status]')
     end
 end)
 

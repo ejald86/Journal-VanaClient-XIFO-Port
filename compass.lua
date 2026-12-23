@@ -55,7 +55,8 @@ local ARROW_HEIGHT = 0.4
 local open = false
 
 -- The state the marks stand for, refreshed with every tick: the frame
--- handler turns the arrow with the player between ticks.
+-- handler moves the arrow with the player and the rings with the NPCs
+-- between ticks.
 local marked = nil
 
 -- The target as storage keeps it: { kind, area, id, name } or nil.
@@ -179,50 +180,20 @@ local function load_names()
     return name_index
 end
 
--- The first NPC named in a step text: the earliest match, the longer
--- name winning a tie, its capital and its word edges checked against
--- the text as written. nil when the step names none we know.
+-- The first NPC named in a step text: FindAllNames' first, the earliest
+-- match, the longer name winning a tie, its capital and its word edges
+-- checked against the text as written. nil when the step names none we
+-- know.
 function M.FindName(text)
-    if type(text) ~= 'string' or text == '' then
-        return nil
-    end
-
-    local hay, map = normalize_map(text)
-    local best_name, best_from, best_length
-
-    for _, entry in ipairs(load_names()) do
-        local from = hay:find(entry.key, 1, true)
-
-        while from ~= nil do
-            local raw = map[from]
-            local ch = raw ~= nil and text:sub(raw, raw) or ''
-            local before = raw ~= nil and raw > 1 and text:sub(raw - 1, raw - 1) or ' '
-            local to = map[from + entry.length - 1]
-            local after = to ~= nil and to < #text and text:sub(to + 1, to + 1) or ' '
-
-            -- A capital starts the name, and no word carries into it.
-            if ch:match('%u') and not before:match('%w') and not after:match('%w') then
-                if best_from == nil or from < best_from
-                    or (from == best_from and entry.length > best_length) then
-                    best_name, best_from, best_length = entry.name, from, entry.length
-                end
-
-                break
-            end
-
-            from = hay:find(entry.key, from + 1, true)
-        end
-    end
-
-    return best_name
+    return M.FindAllNames(text)[1]
 end
 
 -- Every NPC the step text names, in the order they appear: a step like
 -- "any Gate Guard: Argus (Port Bastok L-7), Cleades (Bastok Markets
 -- D-11), Malduc (Metalworks J-8) or Rashid (Bastok Mines H-10)" names
 -- the role first and the four guards after, and the one the data keeps
--- a spot for is not always the first named. Same rules as FindName; an
--- overlapping match keeps the longer name.
+-- a spot for is not always the first named. FindName reads the first
+-- of these; an overlapping match keeps the longer name.
 function M.FindAllNames(text)
     if type(text) ~= 'string' or text == '' then
         return {}
@@ -329,24 +300,21 @@ end
 
 -- The player as the client keeps it: the ground spot, the height and
 -- the heading (0 east, pi/2 south, as the client's headings are).
+-- game.player reads our own spot directly -- no entity scan, as the
+-- frame handler's is -- and errors off-world, so it is called under
+-- pcall.
 local function player_state()
-    local ok, entities = pcall(game.entities, { kinds = { 'player' } })
+    local ok, player = pcall(game.player)
 
-    if not ok or type(entities) ~= 'table' or entities[1] == nil then
-        return nil
-    end
-
-    local me = entities[1]
-
-    if type(me.pos) ~= 'table' then
+    if not ok or type(player) ~= 'table' or type(player.pos) ~= 'table' then
         return nil
     end
 
     return {
-        x = me.pos.x or 0,
-        y = me.pos.y or 0,
-        z = me.pos.z or 0,
-        heading = me.heading or 0,
+        x = player.pos.x or 0,
+        y = player.pos.y or 0,
+        z = player.pos.z or 0,
+        heading = player.heading or 0,
     }
 end
 
@@ -694,6 +662,50 @@ local function mark_label(state)
     return tostring(state.name or '')
 end
 
+-- The compass target's mark: green, so it stands out from the yellow
+-- the overlay draws over the zone's quest givers.
+local MARK_COLOUR = { 90, 235, 120, 200 }
+local MARK_LABEL_COLOUR = { 175, 255, 190, 255 }
+local MARK_ARROW_COLOUR = { 90, 235, 120, 220 }
+-- The label's outline, both mark families: black, so the name reads
+-- over any ground.
+local OUTLINE = { 0, 0, 0, 200 }
+
+-- The arrow's three strokes on the ground: the shaft, and the head's
+-- two coming back from the tip. nil takes them down -- standing on the
+-- spot, the ring is underfoot and no arrow is needed.
+local function draw_arrow(arrow)
+    if type(draw) ~= 'table' then
+        return
+    end
+
+    if arrow == nil then
+        pcall(draw.remove, ARROW_ID)
+
+        for _, id in ipairs(ARROW_HEAD_IDS) do
+            pcall(draw.remove, id)
+        end
+
+        return
+    end
+
+    pcall(draw.line, ARROW_ID, {
+        from = arrow.shaft.from,
+        to = arrow.shaft.to,
+        colour = MARK_ARROW_COLOUR,
+    })
+
+    for i, id in ipairs(ARROW_HEAD_IDS) do
+        local stroke = arrow.head[i]
+
+        pcall(draw.line, id, {
+            from = stroke.from,
+            to = stroke.to,
+            colour = MARK_ARROW_COLOUR,
+        })
+    end
+end
+
 -- The marks: the ring and the quest's name over a loaded NPC; for a
 -- fixed spot the same ring and name over the spot itself, plus the
 -- arrow ahead of the player pointing at it. All of them go when there
@@ -729,14 +741,14 @@ function M.DrawMark(state)
         pcall(draw.ring, RING_ID, {
             at = feet,
             radius = 1.5,
-            colour = { 255, 200, 80, 200 },
+            colour = MARK_COLOUR,
         })
 
         pcall(draw.text, LABEL_ID, {
             at = head,
             text = mark_label(state),
-            colour = { 255, 230, 150, 255 },
-            outline = { 0, 0, 0, 200 },
+            colour = MARK_LABEL_COLOUR,
+            outline = OUTLINE,
         })
 
         return
@@ -755,37 +767,17 @@ function M.DrawMark(state)
         pcall(draw.ring, RING_ID, {
             at = feet,
             radius = 1.5,
-            colour = { 255, 200, 80, 200 },
+            colour = MARK_COLOUR,
         })
 
         pcall(draw.text, LABEL_ID, {
             at = head,
             text = mark_label(state),
-            colour = { 255, 230, 150, 255 },
-            outline = { 0, 0, 0, 200 },
+            colour = MARK_LABEL_COLOUR,
+            outline = OUTLINE,
         })
 
-        local arrow = state.arrow
-
-        if arrow ~= nil then
-            local colour = { 255, 200, 80, 220 }
-
-            pcall(draw.line, ARROW_ID, {
-                from = arrow.shaft.from,
-                to = arrow.shaft.to,
-                colour = colour,
-            })
-
-            for i, id in ipairs(ARROW_HEAD_IDS) do
-                local stroke = arrow.head[i]
-
-                pcall(draw.line, id, {
-                    from = stroke.from,
-                    to = stroke.to,
-                    colour = colour,
-                })
-            end
-        end
+        draw_arrow(state.arrow)
     end
 end
 
@@ -830,12 +822,12 @@ local function build()
         title = 'Journal compass',
         width = WIDTH,
         hud = true,
-        help = 'The NPC the chosen entry waits for: the distance here, the mark over it. Clear to stop pointing.',
+        help = 'The NPC the chosen entry waits for: the distance here, the mark over it. Done ticks its step off; Clear stops pointing.',
         elements = {
             { type = 'lines', id = 'c_info', lines = lines },
             { type = 'text', id = 'c_npc', text = npc_text, colour = npc_colour },
             { type = 'text', id = 'c_msg', dim = true, text = msg },
-            { type = 'buttons', id = 'c_actions', items = { 'Open', 'Clear' } },
+            { type = 'buttons', id = 'c_actions', items = { 'Done', 'Open', 'Clear' } },
         },
     })
 
@@ -859,24 +851,85 @@ end
 -- Quest NPCs of the zone: every quest giver of a quest the player has
 -- neither started nor finished, marked the way the compass marks its
 -- target -- a ring at the feet and the quest's name over it -- but in
--- yellow, so the two never read as one. The toggle lives in the journal
--- window and the //journal questmarks command; the marks stand with the
--- world while it is on, as the compass's do with its window shut.
+-- yellow, against the compass target's green, so the two never read as
+-- one. The toggle lives in the journal window and the //journal
+-- questmarks command; the marks stand with the world while it is on, as
+-- the compass's do with its window shut.
 local quest_marks = false
 local quest_mark_keys = {}
+-- The marks the overlay stands now, by key: the spot they were drawn
+-- at, the giver's quest, and the entity's id when the game has her
+-- loaded -- the frame handler follows the loaded ones between ticks.
+local quest_current = {}
 
 local QM_RING = 'journal_qmark_ring_'
 local QM_LABEL = 'journal_qmark_label_'
--- Yellow against the compass's orange-gold.
+-- Yellow against the compass target's green.
 local QM_COLOUR = { 255, 220, 40, 200 }
 local QM_LABEL_COLOUR = { 255, 235, 120, 255 }
-local QM_OUTLINE = { 0, 0, 0, 200 }
 
 -- The quests the overlay marks: the ones still to come. The under-way
 -- and the finished stay away -- the compass and the tracker carry those.
 -- One line to widen.
 local function quest_mark_wanted(status)
     return status == 'not_started'
+end
+
+-- A quest the player can actually take right now. Most have no
+-- prerequisite; the rest name one quest that must be finished first, and
+-- until it is the giver has nothing to hand over. A prereq that is not a
+-- single quest name -- a mission gate, a fame or level line, an "A / B"
+-- list, free text -- cannot be checked against the log, so it never
+-- blocks; the mark stands as it always did. The name index is static
+-- data; the prereq's status is read live, so it never goes stale.
+
+local quest_name_index = nil
+
+local function build_quest_name_index()
+    if quest_name_index ~= nil then
+        return quest_name_index
+    end
+
+    local index = {}
+
+    for _, quest in ipairs(tracker.GetQuestList()) do
+        local name = quest.name
+
+        if type(name) == 'string' and quest.tracker_area ~= nil
+            and quest.tracker_id ~= nil then
+            local key = normalize(name:gsub('^%s+', ''):gsub('%s+$', ''))
+
+            if index[key] == nil then
+                index[key] = { area = quest.tracker_area, id = quest.tracker_id }
+            end
+        end
+    end
+
+    quest_name_index = index
+
+    return index
+end
+
+local function quest_available(quest)
+    local pre = quest.prereq
+
+    if type(pre) ~= 'string' then
+        return true
+    end
+
+    pre = normalize(pre:gsub('^%s+', ''):gsub('%s+$', ''))
+
+    if pre == '' then
+        return true
+    end
+
+    local target = build_quest_name_index()[pre]
+
+    if target == nil then
+        return true
+    end
+
+    return tracker.GetQuestStatus(target.area, target.id) == 'completed'
 end
 
 -- The mark's key: the name normalised and made safe for a draw id.
@@ -894,6 +947,7 @@ local function clear_quest_marks()
     end
 
     quest_mark_keys = {}
+    quest_current = {}
 end
 
 -- The NPC the compass marks in the world right now, normalised, so the
@@ -930,8 +984,9 @@ local function draw_quest_marks()
     -- The givers of the quests still to come, by key: one pass over the
     -- quest list collects them, so the half-second pass never walks the
     -- same NPC twice. The mark carries the giver's quest name, not the
-    -- giver's own -- an NPC can hand out several, and the first to come
-    -- stands for them.
+    -- giver's own -- an NPC can hand out several, and the first one the
+    -- player can actually take stands for them; a quest still behind its
+    -- prerequisite is not one of them.
     local skip = compass_marked_npc()
     local pending = {}
 
@@ -942,7 +997,8 @@ local function draw_quest_marks()
             local key = mark_key(npc)
 
             if #key >= 3 and pending[key] == nil and key ~= skip then
-                if quest_mark_wanted(tracker.GetQuestStatus(quest.tracker_area, quest.tracker_id)) then
+                if quest_mark_wanted(tracker.GetQuestStatus(quest.tracker_area, quest.tracker_id))
+                    and quest_available(quest) then
                     pending[key] = { npc = npc, quest = quest.name }
                 end
             end
@@ -985,7 +1041,11 @@ local function draw_quest_marks()
         end
 
         if spot ~= nil then
-            current[key] = { pos = spot, name = info.quest }
+            current[key] = {
+                pos = spot,
+                name = info.quest,
+                ent = e ~= nil and e.id or nil,
+            }
         end
     end
 
@@ -1004,7 +1064,7 @@ local function draw_quest_marks()
             at = { x = pos.x, y = pos.y - 2.5, z = pos.z },
             text = tostring(info.name),
             colour = QM_LABEL_COLOUR,
-            outline = QM_OUTLINE,
+            outline = OUTLINE,
         })
 
         drawn[key] = true
@@ -1019,6 +1079,7 @@ local function draw_quest_marks()
     end
 
     quest_mark_keys = drawn
+    quest_current = current
 end
 
 -- The half-second tick: the marks always (a target keeps pointing with
@@ -1038,61 +1099,90 @@ local function tick()
     end
 end
 
--- The arrow, every frame: at a run, half a second of ticks would throw
--- it a few yards off the character's feet, and it would read as a jump.
--- The ring and the name stand at a fixed spot, and a loaded NPC walks
--- slowly, so they keep the tick; the arrow turns with the player.
+-- The marks that follow moving things, every frame: the arrow turns
+-- with the player, the compass's ring follows its NPC, the overlay's
+-- rings follow the givers. Half a second of ticks would throw the
+-- arrow a few yards off the character's feet and leave the rings
+-- behind a walking NPC; the frame reads the live spot -- game.player
+-- for our own, game.entity by id for the marked ones -- while the
+-- tick decides what stands. A build without the world's draw API keeps
+-- the journal alive: the window still reads, only the marks stay away.
 events.on('frame', function()
+    if type(draw) ~= 'table' then
+        return
+    end
+
     local state = marked
 
-    if state == nil or state.status ~= 'known' or state.spot == nil then
-        return
-    end
+    if state ~= nil then
+        if state.status == 'known' and state.spot ~= nil then
+            -- game.player is the cheap way to where we are: no entity
+            -- scan.
+            local ok, player = pcall(game.player)
 
-    -- game.player is the cheap way to where we are: no entity scan.
-    local ok, player = pcall(game.player)
+            if ok and type(player) == 'table' and type(player.pos) == 'table' then
+                local me = {
+                    x = player.pos.x or 0,
+                    y = player.pos.y or 0,
+                    z = player.pos.z or 0,
+                }
+                local dx = state.spot.x - me.x
+                local dz = state.spot.z - me.z
+                local distance = math.sqrt(dx * dx + dz * dz)
 
-    if not ok or type(player) ~= 'table' or type(player.pos) ~= 'table' then
-        return
-    end
+                draw_arrow(arrow_of(me, { dx = dx, dz = dz, distance = distance }))
+            end
+        elseif state.status == 'found' and state.npc ~= nil and state.npc.id ~= nil then
+            -- The ring and the name follow the NPC as it walks, by the
+            -- entity's id; when it is gone the tick takes the mark down.
+            local ok, e = pcall(game.entity, state.npc.id)
 
-    local me = {
-        x = player.pos.x or 0,
-        y = player.pos.y or 0,
-        z = player.pos.z or 0,
-    }
-    local dx = state.spot.x - me.x
-    local dz = state.spot.z - me.z
-    local distance = math.sqrt(dx * dx + dz * dz)
-    local arrow = arrow_of(me, { dx = dx, dz = dz, distance = distance })
+            if ok and type(e) == 'table' and type(e.pos) == 'table' then
+                local pos = e.pos
+                -- As DrawMark draws it: y points down, the ring is
+                -- lifted off the floor, the name over the head.
+                pcall(draw.ring, RING_ID, {
+                    at = { x = pos.x or 0, y = (pos.y or 0) - 0.1, z = pos.z or 0 },
+                    radius = 1.5,
+                    colour = MARK_COLOUR,
+                })
 
-    if arrow == nil then
-        -- Standing on the spot: the ring is underfoot, no arrow needed.
-        pcall(draw.remove, ARROW_ID)
-
-        for _, id in ipairs(ARROW_HEAD_IDS) do
-            pcall(draw.remove, id)
+                pcall(draw.text, LABEL_ID, {
+                    at = { x = pos.x or 0, y = (pos.y or 0) - 2.5, z = pos.z or 0 },
+                    text = mark_label(state),
+                    colour = MARK_LABEL_COLOUR,
+                    outline = OUTLINE,
+                })
+            end
         end
-
-        return
     end
 
-    local colour = { 255, 200, 80, 220 }
+    -- The overlay's rings follow the loaded givers as they walk, by the
+    -- entity ids the tick recorded; a giver the data keeps is standing
+    -- still and needs no follow.
+    if quest_marks then
+        for key, info in pairs(quest_current) do
+            if info.ent ~= nil then
+                local ok, e = pcall(game.entity, info.ent)
 
-    pcall(draw.line, ARROW_ID, {
-        from = arrow.shaft.from,
-        to = arrow.shaft.to,
-        colour = colour,
-    })
+                if ok and type(e) == 'table' and type(e.pos) == 'table' then
+                    local pos = e.pos
 
-    for i, id in ipairs(ARROW_HEAD_IDS) do
-        local stroke = arrow.head[i]
+                    pcall(draw.ring, QM_RING .. key, {
+                        at = { x = pos.x or 0, y = (pos.y or 0) - 0.1, z = pos.z or 0 },
+                        radius = 1.5,
+                        colour = QM_COLOUR,
+                    })
 
-        pcall(draw.line, id, {
-            from = stroke.from,
-            to = stroke.to,
-            colour = colour,
-        })
+                    pcall(draw.text, QM_LABEL .. key, {
+                        at = { x = pos.x or 0, y = (pos.y or 0) - 2.5, z = pos.z or 0 },
+                        text = tostring(info.name),
+                        colour = QM_LABEL_COLOUR,
+                        outline = OUTLINE,
+                    })
+                end
+            end
+        end
     end
 end)
 
@@ -1133,6 +1223,44 @@ function M.IsOpen()
     return open
 end
 
+-- Ticks off the step the target waits for: the window's Done button and
+-- the //journal done command both come here. The tracker window and the
+-- sheet read the same checklist, so they follow the tick.
+function M.MarkStepDone()
+    local target = M.GetTarget()
+
+    if target == nil then
+        return false, 'set the compass from a quest or mission sheet first'
+    end
+
+    local entry = entry_of(target)
+
+    if entry == nil then
+        return false, ('"%s" is not in the database any more'):format(tostring(target.name))
+    end
+
+    local steps = entries.Steps(entry)
+    local next_index = marks.NextStepIndex(target.kind, target.area, target.id, target.name, steps)
+
+    if next_index == nil then
+        if #steps > 0 then
+            return false, ('"%s" has all its steps ticked already'):format(tostring(target.name))
+        end
+
+        return false, ('"%s" has no steps recorded'):format(tostring(target.name))
+    end
+
+    marks.ToggleMark(target.kind, target.area, target.id, target.name, next_index)
+
+    -- The windows that read the checklist follow: this one shows the
+    -- step that comes next, the tracker and the sheet the ticks.
+    M.Refresh()
+    require('pinned').Refresh()
+    require('browse').Refresh()
+
+    return true, { index = next_index, text = steps[next_index], name = target.name }
+end
+
 -- The journal window's third toggle: the quest-NPC overlay on or off.
 -- The marks stand with the world while it is on, as the compass's do
 -- with its window shut; the flag itself is a session one, as the
@@ -1151,9 +1279,10 @@ function M.QuestMarksEnabled()
     return quest_marks
 end
 
--- The window's buttons: Open shows the entry's sheet, Clear stops the
--- compass. The window's own close button follows too: the marks keep
--- pointing with the window shut, and the flag follows the window.
+-- The window's buttons: Done ticks the step off, Open shows the entry's
+-- sheet, Clear stops the compass. The window's own close button follows
+-- too: the marks keep pointing with the window shut, and the flag
+-- follows the window.
 ui.on('journal_compass', function(_, e)
     if e.kind == 'close' then
         open = false
@@ -1165,6 +1294,15 @@ ui.on('journal_compass', function(_, e)
     end
 
     if e.index == 1 then
+        -- Done: tick off the step the entry waits for, as //journal
+        -- done does. The window moving on is the feedback; a refusal
+        -- speaks in the chat.
+        local ok, why = M.MarkStepDone()
+
+        if not ok then
+            chat.add('Journal: ' .. tostring(why))
+        end
+    elseif e.index == 2 then
         -- The sheet's opener lives in browse; asked for lazily so the
         -- require graph stays acyclic.
         local browse = require('browse')
@@ -1173,7 +1311,7 @@ ui.on('journal_compass', function(_, e)
         if target ~= nil then
             browse.OpenSheet(target.kind, target.area, target.id, target.name)
         end
-    elseif e.index == 2 then
+    elseif e.index == 3 then
         M.ClearTarget()
     end
 end)

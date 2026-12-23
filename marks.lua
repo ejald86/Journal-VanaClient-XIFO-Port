@@ -217,10 +217,6 @@ function M.GetNote(kind, area, id, name)
     return notes[key(kind, area, id, name)] or ''
 end
 
-function M.HasNote(kind, area, id, name)
-    return M.GetNote(kind, area, id, name) ~= ''
-end
-
 -- Sets the note of an entry ('' removes it). One line, at most NOTE_MAX.
 function M.SetNote(kind, area, id, name, text)
     text = tostring(text or '')

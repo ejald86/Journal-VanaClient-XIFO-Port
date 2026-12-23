@@ -65,12 +65,4 @@ function M.Count(name)
     return counts[normalise(name)] or 0
 end
 
--- How many the player holds of the `need` a quest wants.
-function M.Have(name, need)
-    local have = M.Count(name)
-    need = tonumber(need) or have
-
-    return have, math.min(have, need)
-end
-
 return M

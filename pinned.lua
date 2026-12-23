@@ -209,6 +209,11 @@ ui.on('journal_tracker', function(_, e)
 
                 if next_index ~= nil then
                     marks.ToggleMark(pin.kind, pin.area, pin.id, pin.name, next_index)
+
+                    -- The compass and the sheet read the same
+                    -- checklist; they follow the tick.
+                    require('compass').Refresh()
+                    browse.Refresh()
                 end
             end
 

@@ -61,6 +61,11 @@ local late_quests = {
     oth_xar_survival_of_wisest = true,
     oth_mul_records_of_eminence = true,
     oth_mul_unity_concord = true,
+
+    -- Wings of the Goddess quests the data places in old-area categories
+    -- (2026-12-22, cross-checked against FF11_quests_by_expansion.csv):
+    bsz_mw_too_many_chefs = true,
+    wq_wt_babban_ny_mheillea = true,
 }
 
 function M.FilterQuests(source)
